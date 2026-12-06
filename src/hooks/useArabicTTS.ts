@@ -24,7 +24,10 @@ export function useArabicTTS() {
   const paragraphsRef = useRef<string[]>([]);
   const rateRef = useRef(1.0);
   const isStoppedRef = useRef(true);
+  const isPausedRef = useRef(false);
   const timerRef = useRef<number | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
+  const activeIdxRef = useRef(-1);
 
   useEffect(() => {
     rateRef.current = rate;
@@ -38,70 +41,117 @@ export function useArabicTTS() {
     setSleepRemainingSec(null);
   }, []);
 
+  const clearFallbackTimer = useCallback(() => {
+    if (fallbackTimerRef.current !== null) {
+      window.clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+  }, []);
+
   const stop = useCallback(() => {
     isStoppedRef.current = true;
+    isPausedRef.current = false;
+    activeIdxRef.current = -1;
+    clearFallbackTimer();
     if (supported) {
-      window.speechSynthesis.cancel();
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
     }
     setIsPlaying(false);
     setIsPaused(false);
     setActiveParagraph(-1);
     setBranchId(null);
     clearSleepTimer();
-  }, [supported, clearSleepTimer]);
+  }, [supported, clearSleepTimer, clearFallbackTimer]);
 
   const pickArabicVoice = useCallback((): SpeechSynthesisVoice | null => {
     if (!supported) return null;
-    const voices = window.speechSynthesis.getVoices();
-    return (
-      voices.find((v) => v.lang.toLowerCase().startsWith('ar-eg')) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('ar-sa')) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('ar')) ||
-      null
-    );
+    try {
+      const voices = window.speechSynthesis.getVoices();
+      return (
+        voices.find((v) => v.lang.toLowerCase().startsWith('ar-eg')) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith('ar-sa')) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith('ar')) ||
+        null
+      );
+    } catch {
+      return null;
+    }
   }, [supported]);
 
   const speakIndex = useCallback(
     (index: number) => {
-      if (!supported) return;
       const list = paragraphsRef.current;
       if (index < 0 || index >= list.length) {
         stop();
         return;
       }
 
-      window.speechSynthesis.cancel();
+      clearFallbackTimer();
       isStoppedRef.current = false;
+      isPausedRef.current = false;
+      activeIdxRef.current = index;
       setActiveParagraph(index);
       setIsPlaying(true);
       setIsPaused(false);
 
-      const utter = new SpeechSynthesisUtterance(list[index]);
-      utter.lang = 'ar-EG';
-      utter.rate = rateRef.current;
-      const voice = pickArabicVoice();
-      if (voice) utter.voice = voice;
-
-      utter.onend = () => {
-        if (!isStoppedRef.current) {
-          if (index + 1 < paragraphsRef.current.length) {
-            speakIndex(index + 1);
-          } else {
-            stop();
+      const scheduleFallbackAdvance = () => {
+        if (isStoppedRef.current || isPausedRef.current) return;
+        const wordCount = Math.max(12, list[index].split(/\s+/).length);
+        const ms = Math.round(((wordCount / 2.6) * 1000) / rateRef.current);
+        clearFallbackTimer();
+        fallbackTimerRef.current = window.setTimeout(() => {
+          if (!isStoppedRef.current && !isPausedRef.current) {
+            if (index + 1 < paragraphsRef.current.length) {
+              speakIndex(index + 1);
+            } else {
+              stop();
+            }
           }
-        }
+        }, Math.max(3500, ms));
       };
 
-      utter.onerror = () => {
-        if (!isStoppedRef.current) {
-          setIsPlaying(false);
-          setIsPaused(false);
-        }
-      };
+      if (!supported) {
+        scheduleFallbackAdvance();
+        return;
+      }
 
-      window.speechSynthesis.speak(utter);
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(list[index]);
+        utter.lang = 'ar-EG';
+        utter.rate = rateRef.current;
+        const voice = pickArabicVoice();
+        if (voice) utter.voice = voice;
+
+        let finished = false;
+        utter.onend = () => {
+          finished = true;
+          if (!isStoppedRef.current && !isPausedRef.current && activeIdxRef.current === index) {
+            if (index + 1 < paragraphsRef.current.length) {
+              speakIndex(index + 1);
+            } else {
+              stop();
+            }
+          }
+        };
+
+        utter.onerror = () => {
+          if (!finished && !isStoppedRef.current && !isPausedRef.current && activeIdxRef.current === index) {
+            // Gracefully stay in Follow-Along visual reading cadence
+            scheduleFallbackAdvance();
+          }
+        };
+
+        window.speechSynthesis.speak(utter);
+      } catch {
+        scheduleFallbackAdvance();
+      }
     },
-    [supported, pickArabicVoice, stop]
+    [supported, pickArabicVoice, stop, clearFallbackTimer]
   );
 
   const startBranch = useCallback(
@@ -114,15 +164,33 @@ export function useArabicTTS() {
   );
 
   const togglePause = useCallback(() => {
-    if (!supported || !isPlaying) return;
+    if (!isPlaying) return;
     if (isPaused) {
-      window.speechSynthesis.resume();
+      isPausedRef.current = false;
       setIsPaused(false);
+      if (supported) {
+        try {
+          window.speechSynthesis.resume();
+        } catch {
+          // ignore
+        }
+      }
+      if (activeIdxRef.current >= 0) {
+        speakIndex(activeIdxRef.current);
+      }
     } else {
-      window.speechSynthesis.pause();
+      isPausedRef.current = true;
       setIsPaused(true);
+      clearFallbackTimer();
+      if (supported) {
+        try {
+          window.speechSynthesis.pause();
+        } catch {
+          // ignore
+        }
+      }
     }
-  }, [supported, isPlaying, isPaused]);
+  }, [supported, isPlaying, isPaused, clearFallbackTimer, speakIndex]);
 
   const nextParagraph = useCallback(() => {
     if (activeParagraph + 1 < paragraphsRef.current.length) {
@@ -169,10 +237,17 @@ export function useArabicTTS() {
   useEffect(() => {
     return () => {
       isStoppedRef.current = true;
-      if (supported) window.speechSynthesis.cancel();
+      clearFallbackTimer();
+      if (supported) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // ignore
+        }
+      }
       clearSleepTimer();
     };
-  }, [supported, clearSleepTimer]);
+  }, [supported, clearSleepTimer, clearFallbackTimer]);
 
   return {
     state: {
