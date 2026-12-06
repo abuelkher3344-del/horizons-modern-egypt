@@ -1,0 +1,113 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='heritage'] {
+  --bg-app: #FAF6EE;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F3ECDD;
+  --border-gold: #C89D3C;
+  --border-soft: #E5D7B8;
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --accent-emerald: #065F46;
+  --accent-emerald-soft: #ECFDF5;
+  --accent-lapis: #1E3A8A;
+  --accent-lapis-soft: #EFF6FF;
+  --accent-gold: #B45309;
+  --accent-gold-soft: #FFFBEB;
+  --highlight-tts: #FEF3C7;
+}
+
+[data-theme='sepia'] {
+  --bg-app: #F1E6D2;
+  --bg-surface: #FAF3E3;
+  --bg-subtle: #E7D8BC;
+  --border-gold: #B58934;
+  --border-soft: #D6C29F;
+  --text-primary: #2B2118;
+  --text-secondary: #4A3B2C;
+  --text-muted: #725E49;
+  --accent-emerald: #0B5D46;
+  --accent-emerald-soft: #E4EFE9;
+  --accent-lapis: #1E3A78;
+  --accent-lapis-soft: #E5EBF5;
+  --accent-gold: #9A4A0B;
+  --accent-gold-soft: #F7E8CF;
+  --highlight-tts: #F3DFB6;
+}
+
+[data-theme='night'] {
+  --bg-app: #0B131E;
+  --bg-surface: #132030;
+  --bg-subtle: #1B2C40;
+  --border-gold: #A68438;
+  --border-soft: #263A52;
+  --text-primary: #E8EDF5;
+  --text-secondary: #C0CDDF;
+  --text-muted: #8B9EB7;
+  --accent-emerald: #10B981;
+  --accent-emerald-soft: #102B28;
+  --accent-lapis: #60A5FA;
+  --accent-lapis-soft: #162944;
+  --accent-gold: #E0A83E;
+  --accent-gold-soft: #2B2416;
+  --highlight-tts: #24364B;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
+}
+
+.app-bg {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+}
+
+.card-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+}
+
+.card-gold {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-gold);
+}
+
+.subtle-surface {
+  background-color: var(--bg-subtle);
+}
+
+.reading-prose {
+  font-family: 'Amiri', Georgia, serif;
+}
+
+/* Clean custom scrollbars without blur */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-app);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-soft);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-gold);
+}

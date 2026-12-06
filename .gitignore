@@ -1,0 +1,10 @@
+node_modules/
+dist/
+store-assets-gen/
+*.log
+*.tsbuildinfo
+*.keystore
+*.jks
+*.aab
+*.apk
+signing-info.txt

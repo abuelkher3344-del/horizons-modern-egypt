@@ -1,0 +1,35 @@
+{
+  "name": "موسوعة آفاق التاريخ ومصر الحديثة: الحضارات، الدول، والوثائق",
+  "short_name": "آفاق التاريخ",
+  "description": "موسوعة تاريخية ورياضية شاملة مقروءة ومسموعة وأوفلاين تغطي حضارات العالم وتاريخ مصر الحديث حتى 2011 وتاريخ الأهلي والزمالك وخزينة الوثائق.",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "/horizons-modern-egypt/",
+  "start_url": "/horizons-modern-egypt/",
+  "scope": "/horizons-modern-egypt/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FAF6EE",
+  "theme_color": "#065F46",
+  "categories": ["education", "books", "reference", "sports"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

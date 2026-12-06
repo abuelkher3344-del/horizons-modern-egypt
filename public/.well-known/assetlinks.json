@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.abuelkher3344_del.horizonsmodernegypt",
+      "sha256_cert_fingerprints": [
+        "CE:42:8C:9D:FB:F3:99:9F:F5:C0:5A:F5:D2:A8:B9:B2:61:CC:3B:E6:05:A8:26:74:8A:9C:A2:54:B7:FD:56:19"
+      ]
+    }
+  }
+]
