@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   FileCheck,
@@ -7,6 +7,7 @@ import {
   Moon,
   ScrollText,
   Search,
+  ShieldCheck,
   Sun,
 } from 'lucide-react';
 import { ENCYCLOPEDIA_SECTIONS, getSectionById } from './data/encyclopedia';
@@ -26,6 +27,7 @@ import { InteractiveHubView } from './components/InteractiveHubView';
 import { SearchView } from './components/SearchView';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { SectionIcon } from './components/SectionIcon';
+import { useAdMobAds } from './hooks/useAdMobAds';
 
 type ActiveView = 'home' | 'index' | 'reader' | 'search' | 'hub';
 
@@ -40,6 +42,11 @@ export default function App() {
   const [activeBranchId, setActiveBranchId] = useState<string>(
     ENCYCLOPEDIA_SECTIONS[0].branches[0].id
   );
+  const [scrollTargetBranchId, setScrollTargetBranchId] = useState<string>(
+    ENCYCLOPEDIA_SECTIONS[0].branches[0].id
+  );
+  const [scrollTargetToken, setScrollTargetToken] = useState<number>(0);
+
   const [offlineIds, setOfflineIds] = useState<string[]>([]);
   const [savingAllOffline, setSavingAllOffline] = useState(false);
   const [lastPosition, setLastPosition] = useState<ReadingPosition | null>(null);
@@ -51,6 +58,7 @@ export default function App() {
 
   const mainScrollRef = React.useRef<HTMLDivElement | null>(null);
   const tts = useArabicTTS();
+  const ads = useAdMobAds(view === 'home');
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -72,8 +80,16 @@ export default function App() {
   const openSection = (sectionId: string, branchId?: string) => {
     const sec = getSectionById(sectionId) || ENCYCLOPEDIA_SECTIONS[0];
     const targetBranch = branchId || sec.branches[0].id;
+    if (sec.id !== activeSectionId || targetBranch !== activeBranchId) {
+      ads.recordContentTransition();
+    }
+    if (sec.id !== activeSectionId && tts.state.isPlaying) {
+      tts.stop();
+    }
     setActiveSectionId(sec.id);
     setActiveBranchId(targetBranch);
+    setScrollTargetBranchId(targetBranch);
+    setScrollTargetToken((t) => t + (branchId ? 1 : 0));
     setView('reader');
     const pos: ReadingPosition = {
       sectionId: sec.id,
@@ -83,22 +99,25 @@ export default function App() {
     };
     setLastPosition(pos);
     saveReadingPosition(pos);
-    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!branchId) {
+      mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
-  const handleSelectBranch = (branchId: string) => {
-    setActiveBranchId(branchId);
-    tts.stop();
-    const pos: ReadingPosition = {
-      sectionId: activeSectionId,
-      branchId,
-      paragraphIndex: 0,
-      updatedAt: Date.now(),
-    };
-    setLastPosition(pos);
-    saveReadingPosition(pos);
-    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const handleActiveBranchChange = useCallback(
+    (branchId: string) => {
+      setActiveBranchId(branchId);
+      const pos: ReadingPosition = {
+        sectionId: activeSectionId,
+        branchId,
+        paragraphIndex: 0,
+        updatedAt: Date.now(),
+      };
+      setLastPosition(pos);
+      void saveReadingPosition(pos);
+    },
+    [activeSectionId]
+  );
 
   const handleSaveSectionOffline = async (sec: (typeof ENCYCLOPEDIA_SECTIONS)[number]) => {
     await saveSectionOffline(sec);
@@ -125,8 +144,6 @@ export default function App() {
   };
 
   const activeSection = getSectionById(activeSectionId) || ENCYCLOPEDIA_SECTIONS[0];
-  const activeBranch =
-    activeSection.branches.find((b) => b.id === activeBranchId) || activeSection.branches[0];
 
   const navItems = [
     { id: 'home', label: 'الرئيسية', icon: Home },
@@ -136,7 +153,10 @@ export default function App() {
   ] as const;
 
   return (
-    <div className="w-full h-[100dvh] flex overflow-hidden app-bg">
+    <div
+      className="w-full h-[100dvh] flex overflow-hidden app-bg"
+      style={{ paddingBottom: ads.bannerVisible ? '50px' : undefined }}
+    >
       {/* Desktop / Tablet Sidebar */}
       <aside
         className="hidden md:flex md:flex-col w-72 shrink-0 border-l h-full overflow-hidden"
@@ -255,6 +275,17 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {ads.isNative && ads.privacyOptionsRequired && (
+              <button
+                onClick={ads.showPrivacyOptions}
+                aria-label="خيارات الخصوصية والإعلانات"
+                title="خيارات الخصوصية والإعلانات"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-bold subtle-surface cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span className="hidden sm:inline">الخصوصية</span>
+              </button>
+            )}
             <button
               onClick={cycleTheme}
               aria-label="تبديل المظهر"
@@ -323,8 +354,11 @@ export default function App() {
           {view === 'reader' && (
             <ReaderView
               section={activeSection}
-              activeBranchId={activeBranch.id}
-              onSelectBranch={handleSelectBranch}
+              activeBranchId={activeBranchId}
+              scrollTargetToken={scrollTargetToken}
+              scrollTargetBranchId={scrollTargetBranchId}
+              scrollContainerRef={mainScrollRef}
+              onActiveBranchChange={handleActiveBranchChange}
               onBack={() => setView('home')}
               isOfflineSaved={offlineIds.includes(activeSection.id)}
               onSaveSectionOffline={handleSaveSectionOffline}
@@ -333,22 +367,26 @@ export default function App() {
               lineHeight={lineHeight}
               onToggleLineHeight={handleToggleLineHeight}
               tts={tts.state}
-              onStartTTS={tts.startBranch}
+              onStartNarrative={tts.startNarrative}
+              onSelectProfile={tts.selectProfile}
+              onSelectVoice={tts.selectVoice}
             />
           )}
         </main>
 
-        {/* Sleek Follow-Along Audio Control Bar */}
+        {/* Multi-Voice Full-Story Follow-Along Audio Control Bar */}
         <AudioPlayerBar
           tts={tts.state}
-          branchTitle={activeBranch.title}
-          totalParagraphs={activeBranch.paragraphs.length}
+          onRestart={tts.restart}
           onTogglePause={tts.togglePause}
           onPrev={tts.prevParagraph}
           onNext={tts.nextParagraph}
           onStop={tts.stop}
           onRateChange={tts.updateRate}
           onSleepChange={tts.setSleepTimer}
+          onProfileChange={tts.selectProfile}
+          onVoiceChange={tts.selectVoice}
+          onClearNotice={tts.clearNotice}
         />
 
         {/* Mobile Bottom Navigation Bar */}

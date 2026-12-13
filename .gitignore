@@ -1,5 +1,7 @@
 node_modules/
 dist/
+security_keys/
+.env*
 store-assets-gen/
 *.log
 *.tsbuildinfo
@@ -8,3 +10,8 @@ store-assets-gen/
 *.aab
 *.apk
 signing-info.txt
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+android/keystore.properties

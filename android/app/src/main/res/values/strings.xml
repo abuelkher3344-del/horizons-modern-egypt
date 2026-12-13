@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">موسوعة آفاق التاريخ ومصر الحديثة</string>
+    <string name="title_activity_main">موسوعة آفاق التاريخ ومصر الحديثة</string>
+    <string name="package_name">io.github.abuelkher3344_del.horizonsmodernegypt</string>
+    <string name="custom_url_scheme">io.github.abuelkher3344_del.horizonsmodernegypt</string>
+    <string name="admob_app_id">ca-app-pub-3333548941743323~6494811378</string>
+</resources>
